@@ -1,9 +1,4 @@
-/**
- * Middleware global de manejo de errores.
- * Captura cualquier excepción no controlada en controladores y middlewares,
- * imprime el detalle técnico completo en la consola del servidor para depuración
- * y responde al cliente con un código HTTP apropiado y un mensaje amigable en español.
- */
+
 const errorHandler = (err, req, res, next) => {
   // 1. Registro técnico detallado en consola del backend
   console.error('\n🔴 [ERROR NO CONTROLADO EN BACKEND]');
@@ -21,7 +16,7 @@ const errorHandler = (err, req, res, next) => {
   }
   console.error('───────────────────────────────────────────────────────\n');
 
-  // 2. Mapeo a respuestas amigables según el tipo de error
+  // 2. Mapeo a respuestas 
   let statusCode = err.statusCode || err.status || 500;
   let friendlyMessage = 'Ocurrió un inconveniente inesperado en el servidor. Por favor, intentá nuevamente más tarde.';
 
