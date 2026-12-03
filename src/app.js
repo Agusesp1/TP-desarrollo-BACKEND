@@ -36,11 +36,12 @@ app.use(cors({
 
     const cleanOrigin = origin.trim().replace(/\/+$/, '');
     const isExplicitlyAllowed = allowedOrigins.includes(cleanOrigin);
-    // Permite automáticamente dominios de Render (*.onrender.com) y entornos locales
+    // Permite automáticamente dominios de Render (*.onrender.com), Railway (*.up.railway.app) y entornos locales
     const isRenderDomain = cleanOrigin.endsWith('.onrender.com');
+    const isRailwayDomain = cleanOrigin.endsWith('.up.railway.app');
     const isLocalhost = cleanOrigin.includes('localhost') || cleanOrigin.includes('127.0.0.1');
 
-    if (isExplicitlyAllowed || isRenderDomain || isLocalhost) {
+    if (isExplicitlyAllowed || isRenderDomain || isRailwayDomain || isLocalhost) {
       return callback(null, true);
     }
 
