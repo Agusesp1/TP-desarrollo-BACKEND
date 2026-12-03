@@ -3,6 +3,7 @@ const nodemailer = require('nodemailer');
 const SMTP_USER = process.env.SMTP_USER || process.env.ADMIN_EMAIL;
 const SMTP_PASS = process.env.SMTP_PASS || process.env.ADMIN_PASSWORD;
 const DEFAULT_FROM = process.env.EMAIL_FROM || SMTP_USER;
+const DEFAULT_FROM_NAME = process.env.EMAIL_FROM_NAME || 'GymFit';
 
 const transporter = nodemailer.createTransport({
   service: 'gmail',
@@ -12,17 +13,99 @@ const transporter = nodemailer.createTransport({
   }
 });
 
+const parseSender = (fromValue) => {
+  const defaultName = process.env.EMAIL_FROM_NAME || DEFAULT_FROM_NAME;
+  const raw = (fromValue || process.env.EMAIL_FROM || DEFAULT_FROM || '').trim();
+  const match = raw.match(/^(?:"?([^"]*)"?\s)?<([^>]+)>$/);
+  if (match) {
+    return {
+      name: (match[1] || defaultName).trim(),
+      email: match[2].trim()
+    };
+  }
+  return {
+    name: defaultName,
+    email: raw
+  };
+};
+
+const parseRecipients = (to) => {
+  if (Array.isArray(to)) {
+    return to
+      .map((item) => (typeof item === 'string' ? { email: item.trim() } : item))
+      .filter((item) => item && item.email);
+  }
+  if (typeof to === 'string') {
+    return to
+      .split(',')
+      .map((email) => email.trim())
+      .filter(Boolean)
+      .map((email) => ({ email }));
+  }
+  return [];
+};
+
+const enviarMailBrevo = async ({ to, subject, html, text, from = DEFAULT_FROM }) => {
+  const apiKey = process.env.BREVO_API_KEY;
+  const sender = parseSender(from);
+  const recipients = parseRecipients(to);
+
+  if (!sender.email) {
+    console.warn('⚠️ No se envió correo vía Brevo: EMAIL_FROM no configurada.');
+    return { success: false, error: 'Remitente (EMAIL_FROM) no configurado para Brevo' };
+  }
+
+  if (recipients.length === 0) {
+    return { success: false, error: 'Destinatario inválido' };
+  }
+
+  const payload = {
+    sender,
+    to: recipients,
+    subject
+  };
+
+  if (html) payload.htmlContent = html;
+  if (text) payload.textContent = text;
+
+  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      accept: 'application/json',
+      'content-type': 'application/json',
+      'api-key': apiKey
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const errorMsg = data.message || `Error HTTP ${response.status} en Brevo`;
+    console.error('❌ Error Brevo:', errorMsg, data);
+    return { success: false, error: errorMsg };
+  }
+
+  console.log('✅ Correo enviado vía Brevo:', data.messageId || data);
+  return { success: true, data };
+};
+
 const enviarMail = async ({ to, subject, html, text, from = DEFAULT_FROM }) => {
   try {
+    // Si está configurada la API Key de Brevo, enviar por HTTP (recomendado en Railway/cloud)
+    if (process.env.BREVO_API_KEY) {
+      return await enviarMailBrevo({ to, subject, html, text, from });
+    }
+
     if (!SMTP_PASS) {
-      console.warn('⚠️ No se envió correo: SMTP_PASS no configurada.');
-      return { success: false, error: 'Contraseña SMTP no configurada' };
+      console.warn('⚠️ No se envió correo: SMTP_PASS ni BREVO_API_KEY configuradas.');
+      return { success: false, error: 'Servicio de correo no configurado' };
     }
     const info = await transporter.sendMail({ from, to, subject, text, html });
     console.log('✅ Correo enviado vía Nodemailer:', info.messageId);
     return { success: true, data: info };
   } catch (error) {
-    console.error('❌ Error Nodemailer:', error);
+    console.error('❌ Error al enviar correo:', error);
     return { success: false, error: error.message || error };
   }
 };
