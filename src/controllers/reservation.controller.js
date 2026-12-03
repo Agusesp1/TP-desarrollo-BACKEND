@@ -88,6 +88,49 @@ const obtenerReservasUsuario = async (req, res, next) => {
   }
 };
 
+// Modificar una reserva existente (validada y autorizada previamente por middleware)
+const actualizarReserva = async (req, res, next) => {
+  const reservation = req.reservation;
+  const nuevoShift = req.nuevoShift;
+  const nuevaFecha = req.nuevaFecha;
+
+  try {
+    await reservation.update({
+      shift_id: nuevoShift.id,
+      date: nuevaFecha
+    });
+
+    const reservationActualizada = await Reservation.findByPk(reservation.id, {
+      include: [
+        {
+          model: Shift,
+          as: 'shift',
+          include: [
+            { model: Activity, as: 'activity' },
+            { model: Teacher, as: 'teacher' },
+            { model: Branch, as: 'branch' }
+          ]
+        },
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'name', 'lastname', 'email']
+        }
+      ]
+    });
+
+    const nombreClase = nuevoShift.activity?.name || 'la clase';
+    return res.json({
+      success: true,
+      message: `¡Reserva modificada con éxito para ${nombreClase} (${nuevaFecha}, ${nuevoShift.startTime} - ${nuevoShift.endTime} hs)!`,
+      reservation: reservationActualizada,
+      cuposRestantes: req.cuposRestantes
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // Cancelar una reserva (validada y autorizada previamente por middleware)
 const cancelarReserva = async (req, res, next) => {
   const reservation = req.reservation;
@@ -108,5 +151,6 @@ const cancelarReserva = async (req, res, next) => {
 module.exports = {
   crearReserva,
   obtenerReservasUsuario,
+  actualizarReserva,
   cancelarReserva
 };
