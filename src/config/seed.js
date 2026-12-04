@@ -40,6 +40,11 @@ const initializeData = async () => {
     } catch (error) {
       // Ignorar si la columna ya existe
     }
+    try {
+      await sequelize.query('ALTER TABLE teachers MODIFY COLUMN branch_id INT NULL;');
+    } catch (error) {
+      // Ignorar si la columna ya permite NULL o no aplica
+    }
     console.log('📦 Base de datos sincronizada correctamente.');
 
     
