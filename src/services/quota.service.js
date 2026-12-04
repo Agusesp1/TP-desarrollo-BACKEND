@@ -264,6 +264,7 @@ const asegurarCuotasMensuales = async (userId) => {
       return await generateInitialQuotas(userId, dateBase);
     }
 
+    
     // Obtener la última quota existente
     let ultimaCuota = quotas[quotas.length - 1];
     const hoyStr = getFechaHoyLocal();
